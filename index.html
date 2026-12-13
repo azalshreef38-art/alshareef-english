@@ -596,7 +596,7 @@
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
           <input id="inpActName" type="text" placeholder="اسم الطالب الثلاثي..." class="rounded-xl border-2 border-amber-300 bg-white px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-600" />
-          <input id="inpActCode" type="text" placeholder="كود التفعيل (مثال: SH-48291)" class="ltr rounded-xl border-2 border-amber-300 bg-white px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-600" />
+          <input id="inpActCode" type="text" placeholder="كود التفعيل (مثال: SH-LKWY-SG5C)" class="ltr rounded-xl border-2 border-amber-300 bg-white px-3 py-2 text-xs font-bold focus:outline-none focus:border-emerald-600" />
           <button type="button" onclick="activateWithCode(document.getElementById('inpActName').value, document.getElementById('inpActCode').value)" class="py-2 px-4 rounded-xl emerald-grad text-white text-xs font-black shadow">تفعيل التطبيق 🔓</button>
         </div>
       </div>
@@ -1382,9 +1382,9 @@
         <h3 class="text-base font-black text-emerald-950">🔒 هذه الوحدة مخصصة للنسخة المفعّلة</h3>
         <button type="button" onclick="document.getElementById('activationModal').classList.add('hidden')" class="px-2 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-black">✖</button>
       </div>
-      <p class="text-xs text-slate-600 font-semibold leading-relaxed">الوحدة الأولى متاحة مجاناً في جميع المواد (الإنجليزي، الكيمياء، الفيزياء، الأحياء). أدخل كود التفعيل (مثل <code class="ltr font-black">SH-48291</code>) لفتح جميع الوحدات وبنوك الأسئلة الوزارية.</p>
+      <p class="text-xs text-slate-600 font-semibold leading-relaxed">الوحدة الأولى متاحة مجاناً في جميع المواد (الإنجليزي، الكيمياء، الفيزياء، الأحياء). أدخل كود التفعيل (مثل <code class="ltr font-black">SH-LKWY-SG5C</code>) لفتح جميع الوحدات وبنوك الأسئلة الوزارية.</p>
       <input id="inpModalName" type="text" placeholder="اسم الطالب الثلاثي..." class="w-full rounded-xl border-2 border-emerald-200 px-3 py-2 text-xs font-bold" />
-      <input id="inpModalCode" type="text" placeholder="كود التفعيل (SH-XXXXX)" class="ltr w-full rounded-xl border-2 border-emerald-200 px-3 py-2 text-xs font-bold" />
+      <input id="inpModalCode" type="text" placeholder="كود التفعيل (SH-XXXX-XXXX)" class="ltr w-full rounded-xl border-2 border-emerald-200 px-3 py-2 text-xs font-bold" />
       <div class="grid grid-cols-2 gap-2">
         <button type="button" onclick="activateWithCode(document.getElementById('inpModalName').value, document.getElementById('inpModalCode').value)" class="py-2.5 rounded-xl emerald-grad text-white text-xs font-black shadow">تفعيل الآن 🔓</button>
         <a href="https://wa.me/967736542329?text=%D8%A7%D9%84%D8%B3%D9%84%D8%A7%D9%85%20%D8%B9%D9%84%D9%8A%D9%83%D9%85%20%D8%A3%D8%B3%D8%AA%D8%A7%D8%B0%20%D8%A7%D9%84%D8%B9%D8%B2%D9%8A%D8%8C%20%D8%A3%D8%B1%D9%8A%D8%AF%20%D9%83%D9%88%D8%AF%20%D8%AA%D9%81%D8%B9%D9%8A%D9%84%20%D8%A7%D9%84%D8%AA%D8%B7%D8%A8%D9%8A%D9%82" target="_blank" rel="noopener" class="py-2.5 rounded-xl bg-amber-100 text-amber-950 border border-amber-300 text-xs font-black text-center">💬 طلب كود (واتساب)</a>
@@ -1903,7 +1903,7 @@
       const code = (rawCode || "").trim().toUpperCase();
       if (!sName) { showToast("اكتب اسم الطالب الثلاثي أولاً!"); return; }
       if (!code) { showToast("أدخل كود التفعيل!"); return; }
-      const valid = /^SH-\d{4,6}$/.test(code) || code === "ALSHAREEF2026";
+      const valid = /^SH-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code) || /^SH-[A-Z0-9]{4,8}$/.test(code) || code === "ALSHAREEF2026";
       if (!valid) {
         showToast("❌ صيغة الكود غير صحيحة (المثال: SH-48291)");
         return;
