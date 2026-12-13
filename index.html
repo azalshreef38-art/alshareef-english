@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <meta name="theme-color" content="#065f46" />
+  <link rel="manifest" href="./manifest.json" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -425,6 +426,18 @@
       </div>
     </div>
   </header>
+
+  <!-- Direct PWA Install Banner -->
+  <div id="installAppBanner" class="hidden emerald-grad text-white px-3 py-2.5 border-b-2 border-amber-400 flex items-center justify-between gap-2 shadow-md">
+    <div class="flex items-center gap-2">
+      <span class="text-xl">📲</span>
+      <div>
+        <div class="text-xs font-black text-amber-300">ثبّت تطبيق منصة الشريف على هاتفك</div>
+        <div class="text-[10px] font-bold text-emerald-100">يعمل بدون إنترنت • يفتح كتطبيق مستقل من الشاشة الرئيسية</div>
+      </div>
+    </div>
+    <button id="btnInstallPwa" type="button" class="px-3.5 py-1.5 rounded-xl bg-amber-400 text-emerald-950 text-xs font-black shadow shrink-0">تثبيت الآن ⬇️</button>
+  </div>
 
   <!-- Offline Status Indicator Pill -->
   <div id="offlineStatusBar" class="hidden bg-amber-100 border-b border-amber-300 text-amber-950 text-[11px] font-black text-center py-1.5 px-3">
@@ -1383,12 +1396,16 @@
   <div id="notificationsModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-md w-full p-4 space-y-3 border-2 border-amber-400 shadow-2xl">
       <div class="flex items-center justify-between border-b pb-2">
-        <h3 class="text-sm font-black text-emerald-950">🔔 إشعارات المنصة</h3>
+        <h3 class="text-sm font-black text-emerald-950">🔔 إشعارات وتثبيت المنصة</h3>
         <button type="button" onclick="document.getElementById('notificationsModal').classList.add('hidden')" class="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-black">✖</button>
       </div>
       <div class="space-y-2 text-xs font-bold">
         <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-300 text-emerald-950">🧬 تم إدراج قسم الأحياء التفاعلية مع نماذج أوائل الجمهورية 2025 وحاسبة مسائل الوراثة!</div>
         <div class="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-950">🎁 الوحدة الأولى مجانية في جميع المواد الأربع (الإنجليزي، الكيمياء، الفيزياء، الأحياء).</div>
+      </div>
+      <div class="pt-2 border-t border-slate-200 flex flex-wrap gap-2">
+        <button id="btnEnableDeviceAlerts" type="button" onclick="enableDeviceNotifications()" class="flex-1 py-2 px-3 rounded-xl bg-emerald-700 text-white text-xs font-black text-center">🔔 تفعيل تنبيهات الهاتف</button>
+        <button id="btnModalInstallPwa" type="button" onclick="triggerPwaInstall()" class="flex-1 py-2 px-3 rounded-xl bg-amber-400 text-emerald-950 text-xs font-black text-center">📲 تثبيت التطبيق</button>
       </div>
     </div>
   </div>
@@ -3107,65 +3124,89 @@
     window.addEventListener("offline", () => { updateOfflineIndicator(); showToast("📴 تم التبديل للعمل بدون إنترنت تلقائياً"); });
     updateOfflineIndicator();
 
-    // Register Offline-First PWA Manifest & Service Worker (Cache API)
-    (function setupOfflinePWA() {
-      try {
-        const manifestObj = {
-          name: "منصة الشريف التعليمية والثقافية",
-          short_name: "منصة الشريف",
-          start_url: "./",
-          display: "standalone",
-          background_color: "#f0fdf4",
-          theme_color: "#065f46",
-          dir: "rtl",
-          lang: "ar"
-        };
-        const mBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
-        const mLink = document.createElement("link");
-        mLink.rel = "manifest";
-        mLink.href = URL.createObjectURL(mBlob);
-        document.head.appendChild(mLink);
+    // Register Real Root Service Worker (./sw.js) & Direct PWA Home-Screen Install
+    let deferredInstallPrompt = null;
 
+    function isStandaloneApp() {
+      return window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    }
+
+    async function triggerPwaInstall() {
+      const banner = document.getElementById("installAppBanner");
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === "accepted") {
+          if (banner) banner.classList.add("hidden");
+          showToast("✅ تم تثبيت التطبيق على شاشتك الرئيسية!");
+        }
+        deferredInstallPrompt = null;
+      } else if (isStandaloneApp()) {
+        showToast("✅ التطبيق مثبّت ويعمل حالياً بوضع التطبيق المستقل");
+      } else {
+        alert("لتثبيت التطبيق على شاشة هاتفك الرئيسية:\n1. اضغط على النقاط الثلاث (⋮) أعلى يسار متصفح Chrome.\n2. اختر «الإضافة إلى الشاشة الرئيسية» أو «تثبيت التطبيق».");
+      }
+    }
+
+    async function enableDeviceNotifications() {
+      if (!("Notification" in window)) {
+        showToast("⚠️ متصفحك لا يدعم إشعارات النظام");
+        return;
+      }
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm === "granted") {
+          showToast("🔔 تم تفعيل إشعارات الهاتف بنجاح!");
+          if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+            const reg = await navigator.serviceWorker.ready;
+            reg.showNotification("منصة الشريف التعليمية 🎓", {
+              body: "تم تفعيل التنبيهات بنجاح! ستصلك الاختبارات والتحديثات الجديدة فور صدورها.",
+              tag: "alshreef-welcome",
+              vibrate: [200, 100, 200]
+            }).catch(() => {});
+          }
+        } else {
+          showToast("⚠️ يرجى السماح بالإشعارات من إعدادات المتصفح");
+        }
+      } catch (e) {
+        showToast("⚠️ تعذر طلب إذن الإشعارات");
+      }
+    }
+
+    (function setupRealPWA() {
+      try {
         if ("serviceWorker" in navigator && (location.protocol === "https:" || location.protocol === "http:")) {
-          const swCode = `
-            const CACHE_NAME = "alshareef-offline-v330";
-            self.addEventListener("install", (event) => {
-              self.skipWaiting();
-              event.waitUntil(
-                caches.open(CACHE_NAME).then((cache) => cache.addAll(["./", "./index.html"]).catch(() => {}))
-              );
-            });
-            self.addEventListener("activate", (event) => {
-              event.waitUntil(
-                caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))
-                  .then(() => self.clients.claim())
-              );
-            });
-            self.addEventListener("fetch", (event) => {
-              if (event.request.method !== "GET") return;
-              event.respondWith(
-                caches.match(event.request).then((cached) => {
-                  const networkFetch = fetch(event.request).then((res) => {
-                    if (res && res.status === 200 && res.type !== "opaque") {
-                      const copy = res.clone();
-                      caches.open(CACHE_NAME).then((c) => c.put(event.request, copy)).catch(() => {});
-                    }
-                    return res;
-                  }).catch(() => cached);
-                  return cached || networkFetch;
-                })
-              );
-            });
-          `;
-          const swBlob = new Blob([swCode], { type: "application/javascript" });
-          const swUrl = URL.createObjectURL(swBlob);
-          navigator.serviceWorker.register(swUrl).catch(() => {});
+          window.addEventListener("load", () => {
+            navigator.serviceWorker.register("./sw.js")
+              .then((reg) => {
+                reg.update().catch(() => {});
+              })
+              .catch(() => {});
+          });
         }
-        if ("caches" in window && (location.protocol === "https:" || location.protocol === "http:")) {
-          caches.open("alshareef-offline-v330").then((cache) => {
-            cache.add(location.href).catch(() => {});
-          }).catch(() => {});
+
+        const banner = document.getElementById("installAppBanner");
+        const btnInstall = document.getElementById("btnInstallPwa");
+        if (btnInstall) btnInstall.addEventListener("click", triggerPwaInstall);
+
+        // Show install banner if not already installed as standalone app
+        if (banner && !isStandaloneApp()) {
+          banner.classList.remove("hidden");
         }
+
+        window.addEventListener("beforeinstallprompt", (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          if (banner && !isStandaloneApp()) {
+            banner.classList.remove("hidden");
+          }
+        });
+
+        window.addEventListener("appinstalled", () => {
+          if (banner) banner.classList.add("hidden");
+          deferredInstallPrompt = null;
+          showToast("🎉 تم تثبيت منصة الشريف على هاتفك بنجاح!");
+        });
       } catch (e) {}
     })();
 
