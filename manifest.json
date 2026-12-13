@@ -1,0 +1,27 @@
+{
+  "name": "منصة الشريف التعليمية والثقافية",
+  "short_name": "منصة الشريف",
+  "description": "الموسوعة الشاملة وبنك الاختبارات الوزارية التفاعلية - إعداد الأستاذ العزي الشريف",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#022c22",
+  "theme_color": "#065f46",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3135/3135755.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3135/3135755.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
