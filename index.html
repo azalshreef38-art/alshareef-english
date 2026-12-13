@@ -3148,6 +3148,102 @@
       }
     }
 
+    const ALSHREEF_FIREBASE_CFG = {
+      apiKey: "AIzaSyDEvAXxrHhrZuENruOYGCoBz1QvrNsoCSA",
+      authDomain: "alshreefexam.firebaseapp.com",
+      databaseURL: "https://alshreefexam-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "alshreefexam",
+      storageBucket: "alshreefexam.firebasestorage.app",
+      messagingSenderId: "219538873526",
+      appId: "1:219538873526:web:9fd1c78fb470457e82da17"
+    };
+    const ALSHREEF_VAPID_KEY = "BKTQBFKC8T47HGfgfCyXvgrgHbMqmsGkDc5TR49bT_Zfc6uiFti_-WwV2z68fdS3zTZdzOc9h6enEoFbRryEw-w";
+    let fcmSdkPromise = null;
+
+    function loadFirebaseMessagingSdk() {
+      if (window.firebase && window.firebase.messaging) return Promise.resolve(window.firebase);
+      if (fcmSdkPromise) return fcmSdkPromise;
+      fcmSdkPromise = new Promise((resolve, reject) => {
+        const s1 = document.createElement("script");
+        s1.src = "https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js";
+        s1.onload = () => {
+          const s2 = document.createElement("script");
+          s2.src = "https://www.gstatic.com/firebasejs/10.12.2/firebase-messaging-compat.js";
+          s2.onload = () => {
+            try {
+              if (!window.firebase.apps.length) {
+                window.firebase.initializeApp(ALSHREEF_FIREBASE_CFG);
+              }
+              resolve(window.firebase);
+            } catch (err) { reject(err); }
+          };
+          s2.onerror = reject;
+          document.head.appendChild(s2);
+        };
+        s1.onerror = reject;
+        document.head.appendChild(s1);
+      });
+      return fcmSdkPromise;
+    }
+
+    async function saveFcmTokenToRealtimeDb(token) {
+      try {
+        const cleanKey = token.replace(/[.#$\[\]\/]/g, "_").slice(0, 64);
+        const payload = {
+          token: token,
+          deviceId: userState.deviceId || "unknown",
+          playerName: userState.playerName || "طالب",
+          isActivated: Boolean(userState.isActivated),
+          updatedAt: new Date().toISOString()
+        };
+        localStorage.setItem("alshreef_fcm_token", token);
+        await fetch(`${ALSHREEF_FIREBASE_CFG.databaseURL}/fcm_tokens/${cleanKey}.json`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+      } catch (e) {}
+    }
+
+    async function initFcmPushAndSaveToken(silent = false) {
+      try {
+        if (!("Notification" in window) || !("serviceWorker" in navigator)) return null;
+        if (Notification.permission !== "granted") return null;
+        const fb = await loadFirebaseMessagingSdk();
+        const fcmReg = await navigator.serviceWorker.register("./firebase-messaging-sw.js");
+        const messaging = fb.messaging();
+
+        messaging.onMessage((payload) => {
+          const title = (payload.notification && payload.notification.title) || "منصة الشريف التعليمية 🎓";
+          const body = (payload.notification && payload.notification.body) || "وصل إشعار جديد من الأستاذ العزي الشريف!";
+          playSfx("correct");
+          showToast(`🔔 ${title}: ${body}`);
+          if (navigator.serviceWorker && navigator.serviceWorker.ready) {
+            navigator.serviceWorker.ready.then((r) => {
+              r.showNotification(title, {
+                body: body,
+                icon: "https://cdn-icons-png.flaticon.com/512/3135/3135755.png",
+                vibrate: [250, 100, 250],
+                tag: "alshreef-fcm-fg"
+              }).catch(() => {});
+            });
+          }
+        });
+
+        const token = await messaging.getToken({
+          vapidKey: ALSHREEF_VAPID_KEY,
+          serviceWorkerRegistration: fcmReg
+        });
+        if (token) {
+          await saveFcmTokenToRealtimeDb(token);
+          if (!silent) showToast("🔔 تم ربط جهازك بنظام الإشعارات السحابية بالصوت!");
+        }
+        return token;
+      } catch (e) {
+        return null;
+      }
+    }
+
     async function enableDeviceNotifications() {
       if (!("Notification" in window)) {
         showToast("⚠️ متصفحك لا يدعم إشعارات النظام");
@@ -3156,15 +3252,19 @@
       try {
         const perm = await Notification.requestPermission();
         if (perm === "granted") {
-          showToast("🔔 تم تفعيل إشعارات الهاتف بنجاح!");
+          playSfx("correct");
+          showToast("⏳ جاري ربط جهازك بالإشعارات السحابية...");
+          const token = await initFcmPushAndSaveToken(false);
           if (navigator.serviceWorker && navigator.serviceWorker.ready) {
             const reg = await navigator.serviceWorker.ready;
             reg.showNotification("منصة الشريف التعليمية 🎓", {
               body: "تم تفعيل التنبيهات بنجاح! ستصلك الاختبارات والتحديثات الجديدة فور صدورها.",
+              icon: "https://cdn-icons-png.flaticon.com/512/3135/3135755.png",
               tag: "alshreef-welcome",
               vibrate: [200, 100, 200]
             }).catch(() => {});
           }
+          if (!token) showToast("🔔 تم تفعيل إشعارات الهاتف بنجاح!");
         } else {
           showToast("⚠️ يرجى السماح بالإشعارات من إعدادات المتصفح");
         }
@@ -3317,6 +3417,10 @@
     function openNotifications() {
       document.getElementById("notifBadge").classList.add("hidden");
       document.getElementById("notificationsModal").classList.remove("hidden");
+    }
+
+    if (typeof Notification !== "undefined" && Notification.permission === "granted" && navigator.onLine !== false) {
+      window.addEventListener("load", () => { initFcmPushAndSaveToken(true); });
     }
 
     // Initialize cleanly on load
